@@ -1,0 +1,81 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap');
+
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 20 14% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 20 14% 4%;
+    --primary: 38 60% 50%;
+    --primary-foreground: 40 20% 92%;
+    --secondary: 40 20% 92%;
+    --secondary-foreground: 20 14% 4%;
+    --muted: 40 20% 92%;
+    --muted-foreground: 40 10% 40%;
+    --accent: 38 60% 50%;
+    --accent-foreground: 40 20% 92%;
+    --border: 40 20% 85%;
+    --input: 40 20% 85%;
+    --ring: 38 60% 50%;
+    --radius: 0.25rem;
+  }
+
+  .dark {
+    --background: 20 14% 4%;
+    --foreground: 40 20% 92%;
+    --card: 20 14% 7%;
+    --card-foreground: 40 20% 92%;
+    --primary: 38 60% 65%;
+    --primary-foreground: 20 14% 4%;
+    --secondary: 20 14% 12%;
+    --secondary-foreground: 40 20% 80%;
+    --muted: 20 14% 10%;
+    --muted-foreground: 40 10% 55%;
+    --accent: 38 60% 65%;
+    --accent-foreground: 20 14% 4%;
+    --border: 38 20% 20%;
+    --input: 38 20% 20%;
+    --ring: 38 60% 65%;
+  }
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: 'Inter', sans-serif;
+  }
+  h1, h2, h3, h4 {
+    font-family: 'Cormorant Garamond', serif;
+  }
+}
+
+@layer utilities {
+  .font-serif {
+    font-family: 'Cormorant Garamond', serif;
+  }
+  .font-sans {
+    font-family: 'Inter', sans-serif;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: hsl(var(--background));
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary));
+}
