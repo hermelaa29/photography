@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import API from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 export default function CollectionsPage() {
   const { isAdmin } = useAuth();
@@ -141,8 +143,18 @@ function CollectionCard({ collection, onClick }) {
 
 function CollectionDetail({ collection, isAdmin, onBack }) {
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const photos = collection.photos || [];
   const requiresUnlock = collection.isPaid && !isAdmin;
+
+  const handlePremiumDownloadClick = (e) => {
+    e.preventDefault();
+    if (requiresUnlock) {
+      setShowPaymentDialog(true);
+    } else {
+      window.open(`http://localhost:5000/api/collections/${collection.id}/download`, '_blank');
+    }
+  };
 
   return (
     <div className="min-h-screen pt-28 pb-20 px-6">
@@ -158,17 +170,32 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
 
         {/* Header */}
         <div className="mb-12 animate-fade-in relative z-10">
-          <p className="text-xs tracking-[0.4em] uppercase font-sans text-primary mb-3">
-            {collection.isPaid ? 'Premium Collection' : 'Collection'}
-          </p>
-          <h1 className="font-serif text-5xl md:text-6xl font-light text-foreground flex items-center gap-4">
-            {collection.name}
-            {collection.isPaid && (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-primary opacity-60" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-              </svg>
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <p className="text-xs tracking-[0.4em] uppercase font-sans text-primary mb-3">
+                {collection.isPaid ? 'Premium Collection' : 'Collection'}
+              </p>
+              <h1 className="font-serif text-5xl md:text-6xl font-light text-foreground flex items-center gap-4">
+                {collection.name}
+                {collection.isPaid && (
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-primary opacity-60" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                  </svg>
+                )}
+              </h1>
+            </div>
+            {photos.length > 0 && (
+              <button
+                onClick={handlePremiumDownloadClick}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground px-6 py-3 font-sans text-xs tracking-widest uppercase transition-colors inline-flex items-center gap-2"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download Folder
+              </button>
             )}
-          </h1>
+          </div>
           {collection.description && (
             <p className="font-sans text-sm text-muted-foreground mt-4 max-w-xl tracking-wide leading-relaxed">
               {collection.description}
@@ -184,30 +211,17 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
           </div>
         ) : (
           <div className="relative">
-            <div className={`columns-1 sm:columns-2 lg:columns-3 gap-3 space-y-3 animate-slide-up ${requiresUnlock ? 'blur-xl select-none pointer-events-none opacity-40' : ''}`}>
+            <div className="columns-1 sm:columns-2 lg:columns-3 gap-3 space-y-3 animate-slide-up">
               {photos.map((photo, index) => (
-                <PhotoItem key={photo.id} photo={photo} onClick={() => setActivePhotoIndex(index)} />
+                <PhotoItem
+                  key={photo.id}
+                  photo={photo}
+                  onClick={() => setActivePhotoIndex(index)}
+                  requiresUnlock={requiresUnlock}
+                  onPaymentClick={handlePremiumDownloadClick}
+                />
               ))}
             </div>
-
-            {requiresUnlock && (
-              <div className="absolute inset-0 flex items-start justify-center pt-32 z-20">
-                <div className="bg-card/90 backdrop-blur-md border border-border p-10 max-w-md text-center shadow-2xl">
-                  <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-6">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-primary" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <h2 className="font-serif text-2xl font-light mb-4">Premium Content</h2>
-                  <p className="text-sm font-sans text-muted-foreground tracking-wide mb-8">
-                    This collection is reserved for the client. Please contact the studio to request access.
-                  </p>
-                  <Link to="/contact" className="inline-block px-8 py-3 bg-primary text-primary-foreground font-sans text-xs tracking-[0.2em] uppercase hover:bg-primary/90 transition-colors pointer-events-auto">
-                    Contact Studio
-                  </Link>
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -230,12 +244,25 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
             </svg>
           </button>
 
-          <img
-            src={`http://localhost:5000${photos[activePhotoIndex].url}`}
-            alt={photos[activePhotoIndex].title || 'Photo'}
-            className="max-h-[90vh] max-w-[80vw] object-contain shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          />
+          <div className="relative">
+            <img
+              key={activePhotoIndex}
+              src={`http://localhost:5000${photos[activePhotoIndex].url}`}
+              alt={photos[activePhotoIndex].title || 'Photo'}
+              className={`max-h-[90vh] max-w-[80vw] object-contain shadow-2xl animate-classic-slide-fade ${requiresUnlock ? 'select-none pointer-events-none' : ''}`}
+              onClick={(e) => e.stopPropagation()}
+              onContextMenu={(e) => { if (requiresUnlock) e.preventDefault(); }}
+              draggable={!requiresUnlock}
+            />
+
+            {requiresUnlock && (
+              <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-10" onClick={(e) => e.stopPropagation()}>
+                <p className="text-white/30 font-serif font-black tracking-[0.4em] uppercase text-4xl sm:text-6xl md:text-8xl transform -rotate-45" style={{ textShadow: '2px 2px 8px rgba(0,0,0,0.8)' }}>
+                  PREMIUM
+                </p>
+              </div>
+            )}
+          </div>
 
           <button
             className="text-muted-foreground hover:text-foreground p-4 bg-background/50 rounded-full z-10 backdrop-blur-md transition"
@@ -250,6 +277,34 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
           </button>
 
           <button
+            className="absolute top-6 right-24 text-muted-foreground hover:text-foreground text-xs uppercase font-sans z-10 flex items-center gap-1 bg-background/50 backdrop-blur-md px-3 py-1.5 rounded-sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (requiresUnlock) {
+                setActivePhotoIndex(null);
+                setShowPaymentDialog(true);
+                return;
+              }
+              const url = `http://localhost:5000${photos[activePhotoIndex].url}`;
+              fetch(url)
+                .then(res => res.blob())
+                .then(blob => {
+                  const link = document.createElement("a");
+                  link.href = URL.createObjectURL(blob);
+                  link.download = photos[activePhotoIndex].title || url.split('/').pop() || 'photo.jpg';
+                  link.click();
+                })
+                .catch(console.error);
+            }}
+            title="Download"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Download
+          </button>
+
+          <button
             className="absolute top-6 right-6 text-muted-foreground hover:text-foreground text-xs tracking-widest uppercase font-sans z-10"
             onClick={(e) => {
               e.stopPropagation();
@@ -260,24 +315,92 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
           </button>
         </div>
       )}
+
+      {/* Payment Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl font-light">Premium Collection</DialogTitle>
+            <DialogDescription className="font-sans">
+              First pay to download or view the high-quality files from this collection.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center justify-center py-6 gap-4">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 text-primary opacity-80" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+            </svg>
+            <p className="text-sm text-foreground/80 text-center px-4">
+              Unlock access to the entire <strong>{collection.name}</strong> gallery instantly.
+            </p>
+          </div>
+          <DialogFooter className="sm:justify-center">
+            <Button
+              type="button"
+              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-sans uppercase tracking-[0.2em] text-xs py-5"
+              onClick={() => {
+                alert('Payment gateway integration would go here.');
+                setShowPaymentDialog(false);
+              }}
+            >
+              Pay Here
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function PhotoItem({ photo, onClick }) {
+function PhotoItem({ photo, onClick, requiresUnlock, onPaymentClick }) {
   const url = `http://localhost:5000${photo.url}`;
+
+  const handleDownload = (e) => {
+    e.stopPropagation();
+    if (requiresUnlock && onPaymentClick) {
+      onPaymentClick(e);
+      return;
+    }
+    fetch(url)
+      .then(response => response.blob())
+      .then(blob => {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = photo.title || photo.url.split('/').pop() || 'photo.jpg';
+        link.click();
+      })
+      .catch(console.error);
+  };
 
   return (
     <div
-      className="break-inside-avoid mb-3 group cursor-pointer overflow-hidden border border-border hover:border-primary transition-all duration-500"
+      className="break-inside-avoid mb-3 group cursor-pointer overflow-hidden relative border border-border hover:border-primary transition-all duration-500"
       onClick={onClick}
+      onContextMenu={(e) => { if (requiresUnlock) e.preventDefault(); }}
     >
       <img
         src={url}
         alt={photo.title || 'Photo'}
-        className="w-full object-cover group-hover:scale-105 transition-transform duration-700"
+        className={`w-full object-cover group-hover:scale-105 transition-transform duration-700 ${requiresUnlock ? 'select-none pointer-events-none' : ''}`}
         loading="lazy"
+        onContextMenu={(e) => { if (requiresUnlock) e.preventDefault(); }}
+        draggable={!requiresUnlock}
       />
+      {requiresUnlock && (
+        <div className="absolute inset-0 pointer-events-none flex items-center justify-center bg-background/10 z-0">
+          <p className="text-foreground/40 font-serif font-black tracking-[0.3em] uppercase text-xl sm:text-2xl transform -rotate-45" style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.5)' }}>
+            PREMIUM
+          </p>
+        </div>
+      )}
+      <button
+        onClick={handleDownload}
+        className="absolute bottom-3 right-3 bg-background/80 backdrop-blur-sm p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity text-foreground hover:bg-background z-10"
+        title="Download Photo"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+      </button>
     </div>
   );
 }

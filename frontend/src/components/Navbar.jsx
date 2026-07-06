@@ -2,18 +2,41 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useState, useEffect } from 'react';
 import { ThemeToggle } from './theme-toggle';
+import API from '../lib/api';
 
 export default function Navbar() {
   const { user, logout, isAdmin } = useAuth();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (isAdmin && user) {
+      const fetchPendingCount = async () => {
+        try {
+          const res = await API.get('/bookings');
+          const pending = res.data.filter((b) => b.status === 'PENDING').length;
+          setPendingCount(pending);
+        } catch (err) {
+          console.error('Navbar failed to fetch pending bookings count', err);
+        }
+      };
+
+      fetchPendingCount();
+      // Poll every 15 seconds to fetch new requests in background
+      const interval = setInterval(fetchPendingCount, 15000);
+      return () => clearInterval(interval);
+    } else {
+      setPendingCount(0);
+    }
+  }, [isAdmin, user]);
 
   const navLinks = [
     { label: 'Home', path: '/' },
@@ -73,9 +96,14 @@ export default function Navbar() {
           {isAdmin && (
             <Link
               to="/admin"
-              className={`relative py-1 text-xs tracking-[0.2em] uppercase font-sans transition-colors ${linkClass} after:absolute after:bottom-0 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300 after:ease-out after:bg-primary`}
+              className={`relative py-1 text-xs tracking-[0.2em] uppercase font-sans transition-colors ${linkClass} after:absolute after:bottom-0 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300 after:ease-out after:bg-primary flex items-center gap-1`}
             >
-              Dashboard
+              <span>Dashboard</span>
+              {pendingCount > 0 && (
+                <span className="absolute -top-1.5 -right-3.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-xs">
+                  {pendingCount}
+                </span>
+              )}
             </Link>
           )}
         </div>
@@ -159,8 +187,17 @@ export default function Navbar() {
             </Link>
           ))}
           {isAdmin && (
-            <Link to="/admin" onClick={() => setMenuOpen(false)} className="text-xs tracking-[0.2em] uppercase font-sans text-muted-foreground hover:text-primary transition-colors">
-              Dashboard
+            <Link
+              to="/admin"
+              onClick={() => setMenuOpen(false)}
+              className="relative text-xs tracking-[0.2em] uppercase font-sans text-muted-foreground hover:text-primary transition-colors flex items-center gap-1.5"
+            >
+              <span>Dashboard</span>
+              {pendingCount > 0 && (
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-xs">
+                  {pendingCount}
+                </span>
+              )}
             </Link>
           )}
           {user ? (

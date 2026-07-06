@@ -13,6 +13,7 @@ import BookingPage from './pages/BookingPage';
 import ServicesPage from './pages/ServicesPage';
 import ContactPage from './pages/ContactPage';
 import ScrollToTop from './components/ScrollToTop';
+import BookingDetailPage from './pages/BookingDetailPage';
 
 import { ThemeProvider } from './components/theme-provider';
 
@@ -30,6 +31,7 @@ function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/admin" element={<AdminDashboard />} />
+              <Route path="/admin/booking/:id" element={<BookingDetailPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/about" element={<AboutUs />} />
               <Route path="/booking" element={<BookingPage />} />

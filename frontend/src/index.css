@@ -46,12 +46,17 @@
   * {
     border-color: hsl(var(--border));
   }
+
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-family: 'Inter', sans-serif;
   }
-  h1, h2, h3, h4 {
+
+  h1,
+  h2,
+  h3,
+  h4 {
     font-family: 'Cormorant Garamond', serif;
   }
 }
@@ -60,6 +65,7 @@
   .font-serif {
     font-family: 'Cormorant Garamond', serif;
   }
+
   .font-sans {
     font-family: 'Inter', sans-serif;
   }
@@ -69,13 +75,33 @@
 ::-webkit-scrollbar {
   width: 4px;
 }
+
 ::-webkit-scrollbar-track {
   background: hsl(var(--background));
 }
+
 ::-webkit-scrollbar-thumb {
   background: hsl(var(--border));
   border-radius: 2px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--primary));
+}
+
+/* Classic slide fade animation for lightbox transition */
+@keyframes classicSlideFade {
+  0% {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-classic-slide-fade {
+  animation: classicSlideFade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

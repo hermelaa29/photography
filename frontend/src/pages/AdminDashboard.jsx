@@ -154,19 +154,37 @@ export default function AdminDashboard() {
 
         {/* Tabs */}
         <div className="flex gap-0 mb-10 border-b border-border overflow-x-auto">
-          {['collections', 'upload', 'manage', 'bookings'].map((tab) => (
-            <button
-              key={tab}
-              id={`admin-tab-${tab}`}
-              onClick={() => setActiveTab(tab)}
-              className={`px-6 py-3 text-xs tracking-[0.2em] uppercase font-sans transition-all border-b-2 -mb-px whitespace-nowrap ${activeTab === tab
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-            >
-              {tab === 'collections' ? 'New Collection' : tab === 'upload' ? 'Upload Photos' : tab === 'manage' ? 'Manage Collections' : 'Bookings'}
-            </button>
-          ))}
+          {['collections', 'upload', 'manage', 'bookings'].map((tab) => {
+            const pendingBookingsCount = bookings.filter((b) => b.status === 'PENDING').length;
+            return (
+              <button
+                key={tab}
+                id={`admin-tab-${tab}`}
+                onClick={() => setActiveTab(tab)}
+                className={`px-6 py-3 text-xs tracking-[0.2em] uppercase font-sans transition-all border-b-2 -mb-px whitespace-nowrap ${activeTab === tab
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+                  }`}
+              >
+                {tab === 'collections' ? (
+                  'New Collection'
+                ) : tab === 'upload' ? (
+                  'Upload Photos'
+                ) : tab === 'manage' ? (
+                  'Manage Collections'
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    Bookings
+                    {pendingBookingsCount > 0 && (
+                      <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-sans font-bold leading-none text-white bg-red-500 rounded-full">
+                        {pendingBookingsCount}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Tab: Create Collection */}
@@ -489,18 +507,27 @@ export default function AdminDashboard() {
                           {/* Actions & Status */}
                           <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
                             <div className={`px-2 py-0.5 font-sans text-[10px] tracking-widest uppercase border rounded-sm ${b.status === 'APPROVED' ? 'bg-green-500/10 text-green-500 border-green-500/30' :
-                                b.status === 'REJECTED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
-                                  'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                              b.status === 'REJECTED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                                'bg-amber-500/10 text-amber-500 border-amber-500/30'
                               }`}>
                               {b.status}
                             </div>
+
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="border-border/60 hover:bg-accent/40 text-xs py-1 h-7 px-2.5 rounded-sm font-sans uppercase tracking-wider"
+                              onClick={() => navigate(`/admin/booking/${b.id}`)}
+                            >
+                              More
+                            </Button>
 
                             {b.status === 'PENDING' && (
                               <div className="flex items-center gap-2 border-l border-border/40 pl-3">
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="border-green-500/50 text-green-500 hover:bg-green-500/10 text-xs py-1 h-7 px-2.5 rounded-sm"
+                                  className="border-green-500 text-green-500 hover:bg-green-600 hover:text-white transition-colors text-xs py-1 h-7 px-2.5 rounded-sm"
                                   onClick={async () => {
                                     try {
                                       await API.put(`/bookings/${b.id}`, { status: 'APPROVED' });
@@ -521,7 +548,7 @@ export default function AdminDashboard() {
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      className="border-red-500/50 text-red-500 hover:bg-red-500/10 text-xs py-1 h-7 px-2.5 rounded-sm"
+                                      className="border-red-500 text-red-500 hover:bg-red-600 hover:text-white transition-colors text-xs py-1 h-7 px-2.5 rounded-sm"
                                       onClick={() => setRejectingBookingId(b.id)}
                                     >
                                       Reject

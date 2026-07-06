@@ -37,12 +37,31 @@ router.get('/', protect, async (req, res) => {
             include: {
                 service: true,
             },
-            orderBy: { date: 'asc' },
+            orderBy: { createdAt: 'desc' },
         });
         res.json(bookings);
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Error fetching bookings.' });
+    }
+});
+
+// Admin get single booking details
+router.get('/:id', protect, async (req, res) => {
+    try {
+        const booking = await prisma.booking.findUnique({
+            where: { id: parseInt(req.params.id) },
+            include: {
+                service: true,
+            },
+        });
+        if (!booking) {
+            return res.status(404).json({ message: 'Booking not found.' });
+        }
+        res.json(booking);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Error fetching booking details.' });
     }
 });
 
