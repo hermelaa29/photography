@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { api, setDemoMode } from '../lib/api';
+import { api } from '../lib/api';
 
 export default function LoginPage() {
   const { login } = useAuth();

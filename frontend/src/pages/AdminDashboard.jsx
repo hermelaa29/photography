@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { api, isDemoMode, setDemoMode } from '../lib/api';
+import { api } from '../lib/api';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
@@ -18,7 +18,6 @@ export default function AdminDashboard() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('collections');
-  const [demoModeEnabled, setDemoModeEnabled] = useState(isDemoMode());
 
   // Create collection form
   const [newCollection, setNewCollection] = useState({ name: '', description: '', isPaid: false });
@@ -63,10 +62,8 @@ export default function AdminDashboard() {
 
   const handleCreateCollection = async (e) => {
     e.preventDefault();
-    if (isDemoMode()) {
-      alert('Cannot create collections in demo mode. Connect to backend for full functionality.');
-      return;
-    }
+    alert('Collection creation requires backend connection. Demo mode only displays existing demo collections.');
+    return;
     setCreating(true);
     try {
       const formData = new FormData();
@@ -151,23 +148,7 @@ export default function AdminDashboard() {
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="mb-10 animate-fade-in">
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-xs tracking-[0.4em] uppercase font-sans text-primary">Admin</p>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-sans tracking-wide">Demo Mode</span>
-              <button
-                onClick={() => {
-                  const newMode = !demoModeEnabled;
-                  setDemoMode(newMode);
-                  setDemoModeEnabled(newMode);
-                  fetchCollections();
-                }}
-                className={`w-10 h-5 rounded-full transition-colors ${demoModeEnabled ? 'bg-primary' : 'bg-muted'}`}
-              >
-                <div className={`w-4 h-4 bg-white rounded-full transition-transform ${demoModeEnabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
-              </button>
-            </div>
-          </div>
+          <p className="text-xs tracking-[0.4em] uppercase font-sans text-primary mb-2">Admin</p>
           <h1 className="font-serif text-5xl font-light text-foreground">Dashboard</h1>
           <p className="text-xs text-muted-foreground font-sans tracking-wide mt-2">Welcome, {user?.email}</p>
           <div className="w-12 h-px bg-primary mt-5" />

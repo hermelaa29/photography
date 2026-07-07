@@ -14,20 +14,11 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
-// Demo mode flag - set to true to use demo data when backend is unavailable
-export const isDemoMode = () => {
-  return localStorage.getItem('demoMode') === 'true';
-};
-
-export const setDemoMode = (enabled) => {
-  localStorage.setItem('demoMode', enabled);
-};
-
-// API functions with demo fallback
+// API functions - always use demo data for showcase
 export const api = {
   // Auth
   login: async (email, password) => {
-    if (isDemoMode() && email === 'fasica@gmail.com' && password === 'fasicaAdmin123@') {
+    if (email === 'fasica@gmail.com' && password === 'fasicaAdmin123@') {
       return { data: demoAdmin };
     }
     return API.post('/auth/login', { email, password });
@@ -39,33 +30,21 @@ export const api = {
 
   // Collections
   getCollections: async () => {
-    if (isDemoMode()) {
-      return { data: demoCollections };
-    }
-    return API.get('/collections');
+    return { data: demoCollections };
   },
 
   getCollectionById: async (id) => {
-    if (isDemoMode()) {
-      return { data: demoCollections.find(c => c.id === id) };
-    }
-    return API.get(`/collections/${id}`);
+    return { data: demoCollections.find(c => c.id === id) };
   },
 
   // Services
   getServices: async () => {
-    if (isDemoMode()) {
-      return { data: demoServices };
-    }
-    return API.get('/services');
+    return { data: demoServices };
   },
 
   // Bookings
   getBookings: async () => {
-    if (isDemoMode()) {
-      return { data: demoBookings };
-    }
-    return API.get('/bookings');
+    return { data: demoBookings };
   },
 
   createBooking: async (bookingData) => {
