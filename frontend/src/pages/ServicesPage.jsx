@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import API from '../lib/api';
+import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,7 @@ export default function ServicesPage() {
   const [editingService, setEditingService] = useState({ name: '', description: '', optionsStr: '' });
 
   const fetchServices = () => {
-    API.get('/services')
+    api.getServices()
       .then((res) => setServices(res.data))
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));

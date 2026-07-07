@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import API from '../lib/api';
+import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ export default function CollectionsPage() {
   const [selectedCollection, setSelectedCollection] = useState(null);
 
   useEffect(() => {
-    API.get('/collections')
+    api.getCollections()
       .then((res) => setCollections(res.data))
       .catch(() => setError('Failed to load collections.'))
       .finally(() => setLoading(false));
@@ -71,7 +71,7 @@ export default function CollectionsPage() {
 
 function CollectionCard({ collection, onClick }) {
   const coverUrl = collection.coverImage
-    ? `http://localhost:5000${collection.coverImage}`
+    ? (collection.coverImage.startsWith('http') ? collection.coverImage : collection.coverImage)
     : null;
 
   return (
@@ -152,7 +152,7 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
     if (requiresUnlock) {
       setShowPaymentDialog(true);
     } else {
-      window.open(`http://localhost:5000/api/collections/${collection.id}/download`, '_blank');
+      alert('Download functionality requires backend connection. In demo mode, downloads are not available.');
     }
   };
 
@@ -247,7 +247,7 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
           <div className="relative">
             <img
               key={activePhotoIndex}
-              src={`http://localhost:5000${photos[activePhotoIndex].url}`}
+              src={photos[activePhotoIndex].url.startsWith('http') ? photos[activePhotoIndex].url : photos[activePhotoIndex].url}
               alt={photos[activePhotoIndex].title || 'Photo'}
               className={`max-h-[90vh] max-w-[80vw] object-contain shadow-2xl animate-classic-slide-fade ${requiresUnlock ? 'select-none pointer-events-none' : ''}`}
               onClick={(e) => e.stopPropagation()}
@@ -352,7 +352,7 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
 }
 
 function PhotoItem({ photo, onClick, requiresUnlock, onPaymentClick }) {
-  const url = `http://localhost:5000${photo.url}`;
+  const url = photo.url.startsWith('http') ? photo.url : photo.url;
 
   const handleDownload = (e) => {
     e.stopPropagation();

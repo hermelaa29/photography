@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import API from '../lib/api';
+import { api, setDemoMode } from '../lib/api';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -16,7 +16,7 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await API.post('/auth/login', form);
+      const res = await api.login(form.email, form.password);
       login(res.data);
       if (res.data.role === 'ADMIN') {
         navigate('/admin');
