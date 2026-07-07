@@ -20,65 +20,61 @@ A full-stack photography portfolio application with booking system, collections 
 - Multer for file uploads
 - Nodemailer for emails
 
-## Deployment
+## Deployment (Vercel)
 
-### Frontend (Vercel)
+Both frontend and backend are deployed to Vercel.
+
+### Step 1: Deploy Backend to Vercel
 
 1. **Push to GitHub**
    - Ensure your code is pushed to a GitHub repository
 
-2. **Deploy to Vercel**
+2. **Deploy Backend to Vercel**
    - Go to [vercel.com](https://vercel.com)
    - Click "Add New Project"
    - Import your GitHub repository
-   - Select the `frontend` directory as the root directory
-   - Configure environment variables:
-     - `VITE_API_URL`: Your Railway backend URL (e.g., `https://your-backend.railway.app`)
-   - Click "Deploy"
-
-3. **Update Backend CORS**
-   - After deployment, update your Railway backend's `ALLOWED_ORIGINS` environment variable to include your Vercel frontend URL
-
-### Backend (Railway)
-
-1. **Push to GitHub**
-   - Ensure your code is pushed to a GitHub repository
-
-2. **Deploy to Railway**
-   - Go to [railway.app](https://railway.app)
-   - Click "New Project"
-   - Select "Deploy from GitHub repo"
-   - Choose your repository
    - Select the `backend` directory as the root directory
-   - Railway will detect it as a Node.js project
-
-3. **Configure PostgreSQL**
-   - Railway will prompt to add a PostgreSQL database
-   - Add the database and Railway will provide the `DATABASE_URL`
-
-4. **Set Environment Variables**
-   - Go to your project settings → Variables
-   - Add the following variables:
-     - `PORT`: `5000` (or Railway's default)
-     - `DATABASE_URL`: (provided by Railway)
+   - Configure environment variables:
+     - `DATABASE_URL`: Your PostgreSQL connection string (use external database like Supabase, Neon, or Railway)
      - `JWT_SECRET`: Generate a secure random string
      - `EMAIL_HOST`: Your SMTP host (e.g., `smtp.gmail.com`)
      - `EMAIL_PORT`: `587`
      - `EMAIL_USER`: Your email address
      - `EMAIL_PASSWORD`: Your email password or app password
      - `ALLOWED_ORIGINS`: Your frontend URLs (e.g., `http://localhost:5173,https://your-frontend.vercel.app`)
+   - Click "Deploy"
 
-5. **Run Database Migrations**
-   - Railway will automatically run `npx prisma migrate deploy` on deployment
-   - Or manually run in Railway console:
-     ```bash
-     npx prisma migrate deploy
-     npx prisma db seed
-     ```
+3. **Set up PostgreSQL Database**
+   - Vercel doesn't include PostgreSQL, so use an external provider:
+     - **Supabase**: [supabase.com](https://supabase.com) - Free tier available
+     - **Neon**: [neon.tech](https://neon.tech) - Free tier available
+     - **Railway**: [railway.app](https://railway.app) - Can use just for database
+   - Get your `DATABASE_URL` from the provider and add it to Vercel environment variables
 
-6. **Deploy**
-   - Railway will automatically deploy on push to GitHub
-   - Monitor deployment in the Railway dashboard
+4. **Run Database Migrations**
+   - After deployment, you'll need to run migrations:
+     - Use your database provider's console or connect locally
+     - Run: `npx prisma migrate deploy`
+     - Run: `npx prisma db seed` (if you have seed data)
+
+5. **Get Backend URL**
+   - Copy your Vercel backend URL (e.g., `https://your-backend.vercel.app`)
+
+### Step 2: Deploy Frontend to Vercel
+
+1. **Deploy Frontend to Vercel**
+   - Go to [vercel.com](https://vercel.com)
+   - Click "Add New Project"
+   - Import your GitHub repository
+   - Select the `frontend` directory as the root directory
+   - Configure environment variables:
+     - `VITE_API_URL`: Your Vercel backend URL (e.g., `https://your-backend.vercel.app`)
+   - Click "Deploy"
+
+2. **Update Backend CORS**
+   - After frontend deployment, go back to your Vercel backend project
+   - Update the `ALLOWED_ORIGINS` environment variable to include your frontend URL
+   - Redeploy the backend
 
 ## Environment Variables
 
@@ -89,14 +85,13 @@ VITE_API_URL=http://localhost:5000
 
 ### Backend (.env)
 ```env
-PORT=5000
 DATABASE_URL=postgresql://user:password@localhost:5432/photography_db
 JWT_SECRET=your_jwt_secret_key_here
 EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USER=your_email@gmail.com
 EMAIL_PASSWORD=your_email_password
-ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000,https://your-frontend-domain.vercel.app
 ```
 
 ## Local Development
@@ -119,8 +114,9 @@ npm run dev
 
 ## Important Notes
 
-- The backend uses a `Procfile` for Railway deployment
-- The frontend uses `vercel.json` for Vercel configuration
+- Both frontend and backend use `vercel.json` for Vercel configuration
+- You need an external PostgreSQL database (Supabase, Neon, or Railway)
 - Uploads directory is gitignored but will be created on deployment
 - Make sure to update CORS origins after deploying both services
 - Use app-specific passwords for email services (not your regular password)
+- Backend is configured as a serverless function for Vercel
