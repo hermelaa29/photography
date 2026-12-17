@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import API from '../lib/api';
+import API, { BACKEND_URL } from '../lib/api';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
@@ -760,6 +760,7 @@ export default function AdminDashboard() {
                       <th className="py-2.5 pr-4">Expected / Paid</th>
                       <th className="py-2.5 pr-4">Payer</th>
                       <th className="py-2.5 pr-4">Outcome</th>
+                      <th className="py-2.5 pr-4">Proof</th>
                       <th className="py-2.5">Reason</th>
                     </tr>
                   </thead>
@@ -809,8 +810,26 @@ export default function AdminDashboard() {
                                 : 'bg-amber-500/10 text-amber-500 border-amber-500/30'
                             }`}
                           >
-                            {item.resultCode}
+                            {item.resultCode === 'bank_unavailable'
+                              ? 'Bank Unavailable'
+                              : item.resultCode === 'needs_manual_review'
+                              ? 'Manual Review'
+                              : item.resultCode}
                           </span>
+                        </td>
+                        <td className="py-3 pr-4 whitespace-nowrap">
+                          {item.proofUrl ? (
+                            <a
+                              href={`${BACKEND_URL}${item.proofUrl}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              View
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </td>
                         <td className="py-3 max-w-[220px] truncate text-muted-foreground" title={item.decisionReason || ''}>
                           {item.decisionReason || '—'}

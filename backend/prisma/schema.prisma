@@ -91,6 +91,7 @@ model PaymentVerification {
   receiverName        String?
   paymentTime         DateTime?
   proofFileName       String?
+  proofUrl            String?
   rawResponse         Json?
   createdByUserId     Int?
   createdAt           DateTime    @default(now())

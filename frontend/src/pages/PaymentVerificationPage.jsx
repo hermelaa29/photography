@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import API from '../lib/api';
+import API, { BACKEND_URL } from '../lib/api';
 import {
   isUsableQrPayload,
   decodeQrFromCanvas,
+  canvasToResizedProof,
   extractDetailsFromQrPayload,
   extractReceiptFromImageFile,
   extractReceiptFromPdfFile,
@@ -46,6 +47,14 @@ const RESULT_LABELS = {
   PENDING_REVIEW: 'Pending Manual Review',
   FAILED: 'Verification Rejected',
 };
+
+function formatResultCodeLabel(resultCode) {
+  const code = String(resultCode || '').trim().toLowerCase();
+  if (code === 'bank_unavailable') return 'Bank Unavailable';
+  if (code === 'needs_manual_review') return 'Manual Review';
+  if (code === 'verified') return 'Verified';
+  return resultCode || 'Pending';
+}
 
 /**
  * Normalizes a provider's requires_extra value into a clear, human-readable label and hint.
@@ -583,7 +592,7 @@ export default function PaymentVerificationPage() {
   );
 
   const processLiveQr = useCallback(
-    async (usableQr) => {
+    async (usableQr, qrProof = null) => {
       setExtracting(true);
       setExtractionProgress('Extracting bank & amount from QR code...');
       setNeedsManualFallback(false);
@@ -602,7 +611,7 @@ export default function PaymentVerificationPage() {
           bankId: qrDetails.bankId,
           extra: qrDetails.extra,
           amount: qrDetails.amount,
-          proof: null,
+          proof: qrProof,
           source: 'live_qr',
         };
 
@@ -658,8 +667,12 @@ export default function PaymentVerificationPage() {
                   'Encrypted app-only QR code detected (not directly verifiable). Switch to Take Photo or Upload Receipt for OCR verification.'
                 );
               } else if (usableQr) {
+                const qrSnapshot = canvasToResizedProof(
+                  scanCanvas,
+                  `qr_scan_${Date.now()}.jpg`
+                );
                 stopCamera();
-                processLiveQr(usableQr);
+                processLiveQr(usableQr, qrSnapshot);
                 return;
               }
             }
@@ -1347,9 +1360,36 @@ export default function PaymentVerificationPage() {
                     </span>
 
                     <span className="text-[11px] font-mono px-2 py-0.5 bg-background border border-border rounded text-muted-foreground">
-                      {verification.resultCode}
+                      {formatResultCodeLabel(verification.resultCode)}
                     </span>
                   </div>
+
+                  {verification.resultCode === 'bank_unavailable' && (
+                    <div className="p-3.5 border border-amber-500/40 bg-amber-500/10 rounded-sm text-xs font-sans text-amber-500 space-y-1">
+                      <p className="font-semibold uppercase tracking-wider text-[11px]">
+                        Saved in System — Provider Temporarily Degraded
+                      </p>
+                      <p className="text-foreground/90">
+                        Your receipt has been saved in the system. The bank/provider is currently degraded or unavailable, and we will update you with the final result automatically via webhook once it recovers.
+                      </p>
+                    </div>
+                  )}
+
+                  {verification.proofUrl && (
+                    <div className="p-3 bg-background/60 border border-border rounded-sm flex items-center justify-between gap-3 text-xs font-sans">
+                      <span className="text-muted-foreground truncate">
+                        Saved Proof: <strong className="text-foreground">{verification.proofFileName || 'Receipt Resource'}</strong>
+                      </span>
+                      <a
+                        href={`${BACKEND_URL}${verification.proofUrl}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline inline-flex items-center gap-1 shrink-0 font-medium"
+                      >
+                        View Proof <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-3 p-3.5 bg-background/60 border border-border/60 rounded-sm text-xs font-sans">
                     <div>
@@ -1559,6 +1599,7 @@ export default function PaymentVerificationPage() {
                       <th className="py-3 pr-4">Expected / Paid</th>
                       <th className="py-3 pr-4">Payer</th>
                       <th className="py-3 pr-4">Outcome</th>
+                      <th className="py-3 pr-4">Proof</th>
                       <th className="py-3 pr-4">Reason</th>
                       <th className="py-3 text-right">Details</th>
                     </tr>
@@ -1604,8 +1645,22 @@ export default function PaymentVerificationPage() {
                               RESULT_BADGE_STYLES[item.status] || RESULT_BADGE_STYLES.PENDING_REVIEW
                             }`}
                           >
-                            {item.resultCode}
+                            {formatResultCodeLabel(item.resultCode)}
                           </span>
+                        </td>
+                        <td className="py-3 pr-4 whitespace-nowrap">
+                          {item.proofUrl ? (
+                            <a
+                              href={`${BACKEND_URL}${item.proofUrl}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-primary hover:underline inline-flex items-center gap-1"
+                            >
+                              View <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </td>
                         <td className="py-3 pr-4 max-w-[220px] truncate text-muted-foreground" title={item.decisionReason || ''}>
                           {item.decisionReason || '—'}
@@ -1653,7 +1708,7 @@ export default function PaymentVerificationPage() {
                 <div className="grid grid-cols-2 gap-3 p-3 bg-muted/30 border border-border rounded-sm">
                   <div>
                     <span className="block text-[10px] uppercase text-muted-foreground">Status / Result</span>
-                    <span className="font-semibold">{selectedHistoryItem.resultCode}</span>
+                    <span className="font-semibold">{formatResultCodeLabel(selectedHistoryItem.resultCode)}</span>
                   </div>
                   <div>
                     <span className="block text-[10px] uppercase text-muted-foreground">Bank / Wallet</span>
@@ -1690,6 +1745,31 @@ export default function PaymentVerificationPage() {
                     </div>
                   )}
                 </div>
+
+                {selectedHistoryItem.proofUrl && (
+                  <div className="p-3 bg-muted/20 border border-border rounded-sm space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] uppercase text-muted-foreground">
+                        Saved Receipt Resource ({selectedHistoryItem.proofFileName || 'Proof'})
+                      </span>
+                      <a
+                        href={`${BACKEND_URL}${selectedHistoryItem.proofUrl}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline inline-flex items-center gap-1"
+                      >
+                        Open Full File <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    {/\.(jpg|jpeg|png|webp|gif)$/i.test(selectedHistoryItem.proofUrl) && (
+                      <img
+                        src={`${BACKEND_URL}${selectedHistoryItem.proofUrl}`}
+                        alt="Saved payment proof"
+                        className="max-h-56 w-full object-contain rounded border border-border/50 bg-black/20"
+                      />
+                    )}
+                  </div>
+                )}
 
                 {(selectedHistoryItem.simbaVerificationId || selectedHistoryItem.id) && (
                   <div className="flex justify-end">

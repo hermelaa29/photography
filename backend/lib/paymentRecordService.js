@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const jwt = require('jsonwebtoken');
 const {
   SimbaVerifyError,
@@ -5,6 +7,63 @@ const {
   normalizeVerificationData,
   verifyWebhookSignature,
 } = require('./simbaVerifyService');
+
+const MIME_TO_EXT = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'application/pdf': '.pdf',
+};
+
+/**
+ * Persists a base64 receipt proof image or PDF to disk and returns its public /uploads/receipts/... URL.
+ */
+function saveProofFileToDisk({
+  proof_data_base64,
+  proof_file_name,
+  proof_mime_type,
+  uploadsDir = path.join(__dirname, '..', 'uploads'),
+} = {}) {
+  if (!proof_data_base64 || typeof proof_data_base64 !== 'string') {
+    return null;
+  }
+
+  try {
+    const cleanedBase64 = proof_data_base64.includes(',')
+      ? proof_data_base64.split(',').pop()
+      : proof_data_base64;
+    const buffer = Buffer.from(cleanedBase64, 'base64');
+    if (!buffer || buffer.length === 0) return null;
+
+    const receiptsDir = path.join(uploadsDir, 'receipts');
+    if (!fs.existsSync(receiptsDir)) {
+      fs.mkdirSync(receiptsDir, { recursive: true });
+    }
+
+    const rawExt = proof_file_name ? path.extname(proof_file_name).toLowerCase() : '';
+    const safeExt =
+      /^\.[a-z0-9]{2,5}$/.test(rawExt)
+        ? rawExt
+        : MIME_TO_EXT[String(proof_mime_type || '').toLowerCase()] || '.jpg';
+
+    const fileName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${safeExt}`;
+    const fullPath = path.join(receiptsDir, fileName);
+    fs.writeFileSync(fullPath, buffer);
+    return `/uploads/receipts/${fileName}`;
+  } catch (err) {
+    console.warn('Failed to save proof resource to disk:', err.message);
+    return null;
+  }
+}
+
+function isTransientBankUnavailableError(err) {
+  if (!err || err.code === 'SIMBA_NOT_CONFIGURED') return false;
+  if (err.status === 502 || err.status === 503 || err.status === 504) return true;
+  const msg = String(err.message || '');
+  return /unavailable|degraded|timeout|timed out|circuit|down|unreachable|temporarily/i.test(msg);
+}
 
 /**
  * Parses order/booking/collection identifiers from request input.
@@ -73,6 +132,7 @@ function createPaymentService({
   simbaClient,
   emailService = null,
   getJwtSecret = () => process.env.JWT_SECRET,
+  uploadsDir = path.join(__dirname, '..', 'uploads'),
 } = {}) {
   async function reconcileBookingStatus(bookingId, mappedStatus) {
     if (!bookingId || !prisma?.booking) return null;
@@ -171,19 +231,49 @@ function createPaymentService({
       orderReference ||
       (resolvedBookingId ? `booking:${resolvedBookingId}` : resolvedCollectionId ? `collection:${resolvedCollectionId}` : undefined);
 
-    const simbaData = await simbaClient.createVerification({
-      bank_id,
-      expected_amount: normalizedAmount,
-      input,
-      input_type,
-      extra,
-      order_id: simbaOrderId,
+    // Save uploaded/captured/QR receipt resource so it is always kept locally
+    const savedProofUrl = saveProofFileToDisk({
+      proof_data_base64,
       proof_file_name,
       proof_mime_type,
-      proof_data_base64,
+      uploadsDir,
     });
 
+    let simbaData;
+    try {
+      simbaData = await simbaClient.createVerification({
+        bank_id,
+        expected_amount: normalizedAmount,
+        input,
+        input_type,
+        extra,
+        order_id: simbaOrderId,
+        proof_file_name,
+        proof_mime_type,
+        proof_data_base64,
+      });
+    } catch (simbaErr) {
+      if (isTransientBankUnavailableError(simbaErr)) {
+        simbaData = {
+          id: null,
+          result_code: 'bank_unavailable',
+          decision_reason:
+            'Saved in the system — the bank/provider is currently degraded or unavailable. We will let you know the final result once verification completes.',
+          raw_error: simbaErr.message,
+        };
+      } else {
+        throw simbaErr;
+      }
+    }
+
     const normalized = normalizeVerificationData(simbaData);
+    if (
+      normalized.resultCode === 'bank_unavailable' &&
+      !normalized.decisionReason
+    ) {
+      normalized.decisionReason =
+        'Saved in the system — the bank/provider is currently degraded or unavailable. We will let you know the final result once verification completes.';
+    }
 
     let verificationRecord = null;
     let dbWarning = null;
@@ -208,6 +298,7 @@ function createPaymentService({
           receiverName: normalized.receiverName,
           paymentTime: normalized.paymentTime,
           proofFileName: proof_file_name || null,
+          proofUrl: savedProofUrl,
           rawResponse: simbaData || {},
           createdByUserId: user?.id || null,
         },
@@ -239,6 +330,7 @@ function createPaymentService({
         receiverName: normalized.receiverName,
         paymentTime: normalized.paymentTime,
         proofFileName: proof_file_name || null,
+        proofUrl: savedProofUrl,
         rawResponse: simbaData || {},
         createdAt: new Date().toISOString(),
         booking: null,
@@ -397,6 +489,7 @@ function createPaymentService({
 
 module.exports = {
   parseOrderTarget,
+  saveProofFileToDisk,
   signCollectionUnlockToken,
   verifyCollectionUnlockToken,
   createPaymentService,

@@ -292,16 +292,110 @@ export async function renderPdfFirstPageToCanvas(file) {
   return canvas;
 }
 
+export function inferBankAndFieldsFromText(text, providers = []) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+
+  let rawBank = null;
+  if (
+    lower.includes('telebirr') ||
+    lower.includes('ethio telecom') ||
+    lower.includes('ethiotelecom')
+  ) {
+    rawBank = 'telebirr';
+  } else if (lower.includes('cbe birr') || lower.includes('cbebirr')) {
+    rawBank = 'cbe_birr';
+  } else if (
+    lower.includes('commercial bank of ethiopia') ||
+    lower.includes('apps.cbe.com.et') ||
+    /\bcbe\b/i.test(raw)
+  ) {
+    rawBank = 'cbe_new';
+  } else if (lower.includes('bank of abyssinia') || lower.includes('abyssinia') || /\bboa\b/i.test(raw)) {
+    rawBank = 'boa';
+  } else if (lower.includes('awash')) {
+    rawBank = 'awash';
+  } else if (lower.includes('dashen')) {
+    rawBank = 'dashen';
+  } else if (lower.includes('m-pesa') || lower.includes('mpesa') || lower.includes('safaricom')) {
+    rawBank = 'mpesa';
+  } else if (lower.includes('zamzam')) {
+    rawBank = 'zamzam';
+  } else if (lower.includes('abay')) {
+    rawBank = 'abay';
+  } else if (lower.includes('siinqee')) {
+    rawBank = 'siinqee';
+  }
+
+  let amount = null;
+  const amountPatterns = [
+    /(?:settled|total|paid|transfer(?:red)?|transaction)?\s*amount\s*[:-]?\s*(?:etb|birr)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:etb|birr)\b/i,
+    /(?:etb|birr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+  ];
+  for (const re of amountPatterns) {
+    const match = raw.match(re);
+    if (match?.[1]) {
+      const cleaned = match[1].replace(/,/g, '');
+      const num = Number(cleaned);
+      if (Number.isFinite(num) && num > 0 && num < 100000000) {
+        amount = num.toFixed(2);
+        break;
+      }
+    }
+  }
+
+  let reference = null;
+  const urlMatch = raw.match(/https?:\/\/[^\s]+/i);
+  if (urlMatch) {
+    reference = urlMatch[0].replace(/[),.;]+$/, '');
+  }
+  if (!reference) {
+    const refPatterns = [
+      /(?:transaction\s*(?:id|no|number|ref)|receipt\s*(?:no|number|id)|ref(?:erence)?\s*(?:id|no|number)?)\s*[:#-]\s*([A-Za-z0-9]{6,28})/i,
+      /(?:transaction\s*(?:id|no|number|ref)|receipt\s*(?:no|number|id)|ref(?:erence)?\s*(?:id|no|number)?)\s*([A-Za-z0-9]{6,28})/i,
+      /\b(FT\d{2}[A-Za-z0-9]{6,20})\b/,
+    ];
+    for (const re of refPatterns) {
+      const match = raw.match(re);
+      if (match?.[1]) {
+        reference = match[1].trim();
+        break;
+      }
+    }
+  }
+
+  return {
+    bankId: rawBank ? resolveProviderId(rawBank, providers) : null,
+    amount,
+    reference,
+  };
+}
+
 async function extractFromOcrText(ocrText, apiClient, providers = []) {
   if (!ocrText || !ocrText.trim()) {
     return { bank_id: null, reference: null, extra: null, amount: null };
   }
-  const res = await apiClient.post('/payments/extract-proof', { text: ocrText });
-  const data = res.data?.data || res.data || {};
+  const inferred = inferBankAndFieldsFromText(ocrText, providers);
+  let data;
+  try {
+    const res = await apiClient.post('/payments/extract-proof', { text: ocrText });
+    data = res.data?.data || res.data || {};
+  } catch {
+    data = {};
+  }
   const rawBank = data.bank_id || data.provider || data.bank || null;
+  const resolvedBank = rawBank ? resolveProviderId(rawBank, providers) : null;
+  const apiAmount = data.amount ?? data.expected_amount ?? null;
+
   return {
     ...data,
-    bank_id: rawBank ? resolveProviderId(rawBank, providers) : null,
+    bank_id: resolvedBank || inferred.bankId || null,
+    reference: data.reference || inferred.reference || null,
+    amount:
+      apiAmount !== null && apiAmount !== undefined && Number(apiAmount) > 0
+        ? String(apiAmount)
+        : inferred.amount || null,
   };
 }
 
@@ -382,7 +476,15 @@ export async function extractReceiptFromPdfFile(file, { apiClient, providers = [
   }
 
   const rawPdfBank = extracted.bank_id || extracted.provider || extracted.bank || null;
-  const resolvedPdfBank = rawPdfBank ? resolveProviderId(rawPdfBank, providers) : null;
+  const pdfInferred = inferBankAndFieldsFromText(
+    `${file.name || ''} ${extracted.reference || ''}`,
+    providers
+  );
+  const resolvedPdfBank =
+    (rawPdfBank ? resolveProviderId(rawPdfBank, providers) : null) || pdfInferred.bankId;
+  const resolvedPdfAmount = extracted.amount
+    ? String(extracted.amount)
+    : pdfInferred.amount || null;
 
   if (extracted?.reference) {
     return {
@@ -391,7 +493,7 @@ export async function extractReceiptFromPdfFile(file, { apiClient, providers = [
       referenceDisplay: extracted.reference,
       bankId: resolvedPdfBank,
       extra: extracted.extra || null,
-      amount: extracted.amount ? String(extracted.amount) : null,
+      amount: resolvedPdfAmount,
       ocrText: '',
       proof: pdfProof,
       source: 'pdf_text',

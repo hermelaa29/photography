@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const http = require('node:http');
 const { PassThrough } = require('node:stream');
 const jwt = require('jsonwebtoken');
@@ -818,4 +821,59 @@ test('GET /health returns 200 OK on Express app', async () => {
   });
   assert.equal(resp.status, 200);
   assert.equal(resp.json.status, 'ok');
+});
+
+test('verifyAndRecordPayment saves proof image resource to disk and falls back to bank_unavailable when provider is degraded', async () => {
+  const prisma = createMockPrisma();
+  const tempUploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'photo-proof-test-'));
+
+  try {
+    const mockSimba = createSimbaClient({
+      env: {
+        SIMBATECH_API_BASE_URL: 'https://simba.test',
+        SIMBATECH_API_KEY: 'sv_test_123',
+      },
+      fetchImpl: makeMockFetch(() => ({
+        status: 503,
+        body: {
+          success: false,
+          error: { code: 'PROVIDER_DEGRADED', message: 'Telebirr upstream temporarily unavailable' },
+        },
+      })),
+    });
+
+    const paymentService = createPaymentService({
+      prisma,
+      simbaClient: mockSimba,
+      uploadsDir: tempUploadsDir,
+    });
+
+    const result = await paymentService.verifyAndRecordPayment({
+      body: {
+        booking_id: 10,
+        bank_id: 'telebirr',
+        expected_amount: '500.00',
+        input: 'BGD4A12XYZ',
+        input_type: 'screenshot_text',
+        proof_file_name: 'telebirr_receipt.jpg',
+        proof_mime_type: 'image/jpeg',
+        proof_data_base64: Buffer.from('fake-jpeg-bytes').toString('base64'),
+      },
+    });
+
+    assert.equal(result.verification.resultCode, 'bank_unavailable');
+    assert.equal(result.verification.status, 'PENDING_REVIEW');
+    assert.match(result.verification.decisionReason, /degraded or unavailable/i);
+    assert.ok(result.verification.proofUrl);
+    assert.match(result.verification.proofUrl, /^\/uploads\/receipts\/.*\.jpg$/);
+
+    const savedFile = path.join(
+      tempUploadsDir,
+      result.verification.proofUrl.replace(/^\/uploads\//, '')
+    );
+    assert.equal(fs.existsSync(savedFile), true);
+    assert.equal(result.booking.paymentStatus, 'PENDING_REVIEW');
+  } finally {
+    fs.rmSync(tempUploadsDir, { recursive: true, force: true });
+  }
 });
