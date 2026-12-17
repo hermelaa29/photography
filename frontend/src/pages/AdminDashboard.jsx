@@ -15,12 +15,14 @@ export default function AdminDashboard() {
 
   const [collections, setCollections] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [verifications, setVerifications] = useState([]);
+  const [verificationsWarning, setVerificationsWarning] = useState('');
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('collections');
 
   // Create collection form
-  const [newCollection, setNewCollection] = useState({ name: '', description: '', isPaid: false });
+  const [newCollection, setNewCollection] = useState({ name: '', description: '', isPaid: false, price: '' });
   const [coverFile, setCoverFile] = useState(null);
   const [creating, setCreating] = useState(false);
 
@@ -57,6 +59,12 @@ export default function AdminDashboard() {
     Promise.all([
       API.get('/collections').then((res) => setCollections(res.data)),
       API.get('/bookings').then((res) => setBookings(res.data)).catch(() => { }),
+      API.get('/payments/verifications?include_remote=true&limit=50')
+        .then((res) => {
+          setVerifications(res.data.verifications || []);
+          setVerificationsWarning(res.data.remoteWarning || res.data.dbWarning || '');
+        })
+        .catch(() => { }),
     ]).finally(() => setLoading(false));
   };
 
@@ -68,12 +76,15 @@ export default function AdminDashboard() {
       formData.append('name', newCollection.name);
       formData.append('description', newCollection.description);
       formData.append('isPaid', newCollection.isPaid);
+      if (newCollection.isPaid && newCollection.price) {
+        formData.append('price', newCollection.price);
+      }
       if (coverFile) formData.append('coverImage', coverFile);
 
       await API.post('/collections', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setNewCollection({ name: '', description: '', isPaid: false });
+      setNewCollection({ name: '', description: '', isPaid: false, price: '' });
       setCoverFile(null);
       fetchCollections();
     } catch (err) {
@@ -125,6 +136,9 @@ export default function AdminDashboard() {
       formData.append('name', editingCollection.name);
       formData.append('description', editingCollection.description);
       formData.append('isPaid', editingCollection.isPaid);
+      if (editingCollection.isPaid && editingCollection.price !== undefined && editingCollection.price !== null) {
+        formData.append('price', editingCollection.price);
+      }
       if (editCoverFile) formData.append('coverImage', editCoverFile);
 
       await API.put(`/collections/${editingCollection.id}`, formData, {
@@ -145,16 +159,25 @@ export default function AdminDashboard() {
     <div className="min-h-screen pt-28 pb-20 px-6">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="mb-10 animate-fade-in">
-          <p className="text-xs tracking-[0.4em] uppercase font-sans text-primary mb-2">Admin</p>
-          <h1 className="font-serif text-5xl font-light text-foreground">Dashboard</h1>
-          <p className="text-xs text-muted-foreground font-sans tracking-wide mt-2">Welcome, {user?.email}</p>
-          <div className="w-12 h-px bg-primary mt-5" />
+        <div className="mb-10 animate-fade-in flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs tracking-[0.4em] uppercase font-sans text-primary mb-2">Admin</p>
+            <h1 className="font-serif text-5xl font-light text-foreground">Dashboard</h1>
+            <p className="text-xs text-muted-foreground font-sans tracking-wide mt-2">Welcome, {user?.email}</p>
+            <div className="w-12 h-px bg-primary mt-5" />
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => navigate('/verify-payment')}
+            className="border-primary text-primary hover:bg-primary hover:text-primary-foreground text-xs tracking-[0.2em] uppercase font-sans"
+          >
+            Payment Verification →
+          </Button>
         </div>
 
         {/* Tabs */}
         <div className="flex gap-0 mb-10 border-b border-border overflow-x-auto">
-          {['collections', 'upload', 'manage', 'bookings'].map((tab) => {
+          {['collections', 'upload', 'manage', 'bookings', 'verifications'].map((tab) => {
             const pendingBookingsCount = bookings.filter((b) => b.status === 'PENDING').length;
             return (
               <button
@@ -172,6 +195,8 @@ export default function AdminDashboard() {
                   'Upload Photos'
                 ) : tab === 'manage' ? (
                   'Manage Collections'
+                ) : tab === 'verifications' ? (
+                  `Verifications (${verifications.length})`
                 ) : (
                   <span className="flex items-center gap-1.5">
                     Bookings
@@ -243,6 +268,22 @@ export default function AdminDashboard() {
                   Mark as Paid Collection (Premium)
                 </label>
               </div>
+              {newCollection.isPaid && (
+                <div>
+                  <label className="block text-xs tracking-[0.2em] uppercase font-sans text-muted-foreground mb-2">
+                    Collection Price (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={newCollection.price}
+                    onChange={(e) => setNewCollection({ ...newCollection, price: e.target.value })}
+                    className="w-full bg-background border border-border px-4 py-3 text-sm font-sans text-foreground focus:outline-none focus:border-primary transition-colors"
+                    placeholder="e.g. 500.00"
+                  />
+                </div>
+              )}
               <button
                 id="admin-create-collection-btn"
                 type="submit"
@@ -407,6 +448,20 @@ export default function AdminDashboard() {
                               />
                               <Label htmlFor="edit-paid">Mark as Paid Collection (Premium)</Label>
                             </div>
+                            {editingCollection.isPaid && (
+                              <div className="grid gap-2">
+                                <Label htmlFor="edit-price">Price (ETB)</Label>
+                                <Input
+                                  id="edit-price"
+                                  type="number"
+                                  step="0.01"
+                                  min="0.01"
+                                  value={editingCollection.price || ''}
+                                  onChange={(e) => setEditingCollection({ ...editingCollection, price: e.target.value })}
+                                  placeholder="e.g. 500.00"
+                                />
+                              </div>
+                            )}
                             <DialogFooter className="mt-4">
                               <Button type="submit" disabled={savingEdit}>
                                 {savingEdit ? 'Saving...' : 'Save changes'}
@@ -505,13 +560,31 @@ export default function AdminDashboard() {
                           </div>
 
                           {/* Actions & Status */}
-                          <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
+                          <div className="flex items-center gap-3 shrink-0 self-end md:self-center flex-wrap">
+                            <div className={`px-2 py-0.5 font-sans text-[10px] tracking-widest uppercase border rounded-sm ${
+                              b.paymentStatus === 'PAID' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' :
+                              b.paymentStatus === 'PENDING_REVIEW' ? 'bg-amber-500/10 text-amber-500 border-amber-500/30' :
+                              b.paymentStatus === 'FAILED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                              'bg-muted/40 text-muted-foreground border-border'
+                            }`}>
+                              {b.paymentStatus || 'UNPAID'}
+                            </div>
+
                             <div className={`px-2 py-0.5 font-sans text-[10px] tracking-widest uppercase border rounded-sm ${b.status === 'APPROVED' ? 'bg-green-500/10 text-green-500 border-green-500/30' :
                               b.status === 'REJECTED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
                                 'bg-amber-500/10 text-amber-500 border-amber-500/30'
                               }`}>
                               {b.status}
                             </div>
+
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground text-xs py-1 h-7 px-2.5 rounded-sm font-sans uppercase tracking-wider"
+                              onClick={() => navigate(`/verify-payment?bookingId=${b.id}`)}
+                            >
+                              Verify Pay
+                            </Button>
 
                             <Button
                               variant="outline"
@@ -638,6 +711,118 @@ export default function AdminDashboard() {
             </div>
           );
         })()}
+
+        {/* Tab: Verification History */}
+        {activeTab === 'verifications' && (
+          <div className="animate-fade-in">
+            <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
+              <div>
+                <h2 className="font-serif text-2xl font-light text-foreground">Verification History</h2>
+                <p className="text-xs text-muted-foreground font-sans mt-1">
+                  All payment verifications synced from Simba Verify and local bookings.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={fetchCollections} className="text-xs">
+                  Refresh History
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => navigate('/verify-payment')}
+                  className="bg-primary text-primary-foreground text-xs"
+                >
+                  + Verify Payment
+                </Button>
+              </div>
+            </div>
+
+            {verificationsWarning && (
+              <div className="mb-4 p-3 border border-amber-500/30 bg-amber-500/10 text-amber-500 text-xs font-sans rounded-sm">
+                {verificationsWarning}
+              </div>
+            )}
+
+            {loading ? (
+              <p className="text-xs text-muted-foreground font-sans tracking-widest uppercase">Loading...</p>
+            ) : verifications.length === 0 ? (
+              <p className="text-xs text-muted-foreground font-sans tracking-wide">
+                No payment verifications found.
+              </p>
+            ) : (
+              <div className="overflow-x-auto border border-border rounded-sm bg-card/40 p-4">
+                <table className="w-full text-left border-collapse text-xs font-sans">
+                  <thead>
+                    <tr className="border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <th className="py-2.5 pr-4">Date</th>
+                      <th className="py-2.5 pr-4">Target</th>
+                      <th className="py-2.5 pr-4">Bank</th>
+                      <th className="py-2.5 pr-4">Reference / Input</th>
+                      <th className="py-2.5 pr-4">Expected / Paid</th>
+                      <th className="py-2.5 pr-4">Payer</th>
+                      <th className="py-2.5 pr-4">Outcome</th>
+                      <th className="py-2.5">Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/50">
+                    {verifications.map((item) => (
+                      <tr key={`${item.source || 'local'}-${item.id}`} className="hover:bg-background/40">
+                        <td className="py-3 pr-4 whitespace-nowrap text-muted-foreground">
+                          {new Date(item.createdAt).toLocaleString()}
+                        </td>
+                        <td className="py-3 pr-4 whitespace-nowrap">
+                          {item.booking ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/booking/${item.booking.id}`)}
+                              className="text-primary hover:underline"
+                            >
+                              Booking #{item.booking.id}
+                            </button>
+                          ) : item.collection ? (
+                            <span>Collection #{item.collection.id}</span>
+                          ) : (
+                            <span>{item.orderReference || '—'}</span>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 uppercase font-medium">{item.bankId}</td>
+                        <td className="py-3 pr-4 max-w-[180px] truncate" title={item.input}>
+                          <span className="text-[10px] uppercase text-muted-foreground mr-1">
+                            [{item.inputType}]
+                          </span>
+                          {item.input}
+                        </td>
+                        <td className="py-3 pr-4 whitespace-nowrap">
+                          {Number(item.expectedAmount).toFixed(2)} /{' '}
+                          {item.paidAmount !== null && item.paidAmount !== undefined
+                            ? Number(item.paidAmount).toFixed(2)
+                            : '—'}{' '}
+                          {item.currency || 'ETB'}
+                        </td>
+                        <td className="py-3 pr-4">{item.payerName || '—'}</td>
+                        <td className="py-3 pr-4 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 text-[10px] uppercase tracking-wider border rounded-sm ${
+                              item.status === 'PAID'
+                                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+                                : item.status === 'FAILED'
+                                ? 'bg-red-500/10 text-red-400 border-red-500/30'
+                                : 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                            }`}
+                          >
+                            {item.resultCode}
+                          </span>
+                        </td>
+                        <td className="py-3 max-w-[220px] truncate text-muted-foreground" title={item.decisionReason || ''}>
+                          {item.decisionReason || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

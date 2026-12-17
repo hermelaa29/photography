@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ThemeToggle } from './theme-toggle';
 import API from '../lib/api';
 
@@ -9,7 +9,19 @@ export default function Navbar() {
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -94,17 +106,25 @@ export default function Navbar() {
             </Link>
           ))}
           {isAdmin && (
-            <Link
-              to="/admin"
-              className={`relative py-1 text-xs tracking-[0.2em] uppercase font-sans transition-colors ${linkClass} after:absolute after:bottom-0 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300 after:ease-out after:bg-primary flex items-center gap-1`}
-            >
-              <span>Dashboard</span>
-              {pendingCount > 0 && (
-                <span className="absolute -top-1.5 -right-3.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-xs">
-                  {pendingCount}
-                </span>
-              )}
-            </Link>
+            <>
+              <Link
+                to="/admin"
+                className={`relative py-1 text-xs tracking-[0.2em] uppercase font-sans transition-colors ${linkClass} after:absolute after:bottom-0 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300 after:ease-out after:bg-primary flex items-center gap-1`}
+              >
+                <span>Dashboard</span>
+                {pendingCount > 0 && (
+                  <span className="absolute -top-1.5 -right-3.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-xs">
+                    {pendingCount}
+                  </span>
+                )}
+              </Link>
+              <Link
+                to="/verify-payment"
+                className={`relative py-1 text-xs tracking-[0.2em] uppercase font-sans transition-colors ${location.pathname === '/verify-payment' || location.pathname === '/admin/payments' ? activeLinkClass : linkClass} after:absolute after:bottom-0 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300 after:ease-out after:bg-primary`}
+              >
+                Payments
+              </Link>
+            </>
           )}
         </div>
 
@@ -114,37 +134,54 @@ export default function Navbar() {
           {user ? (
             <div className="flex items-center gap-3">
               {/* Avatar circle */}
-              <div className="group relative">
-                <div
+              <div ref={profileMenuRef} className="group relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((prev) => !prev)}
+                  aria-expanded={profileOpen}
+                  aria-label="Open profile menu"
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold uppercase cursor-pointer ring-2 transition-all duration-300 ${!scrolled && isHome
                     ? 'bg-white/20 text-white ring-white/60 hover:ring-white'
                     : 'bg-primary/10 text-primary ring-primary/40 hover:ring-primary'
                     }`}
                   title={user.name || user.email}
                 >
-                  {(user.name || user.email).charAt(0).toUpperCase()}
-                </div>
-                {/* Dropdown on hover */}
-                <div className="absolute right-0 top-10 w-44 bg-card border border-border shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-all duration-200 translate-y-1 group-hover:translate-y-0 z-50">
-                  <div className="px-4 py-3 border-b border-border">
-                    <p className="text-xs font-medium text-foreground truncate">{user.name || 'User'}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{user.email}</p>
-                  </div>
-                  {isAdmin && (
-                    <Link
-                      to="/account"
-                      className="block w-full text-left px-4 py-2.5 text-xs tracking-[0.15em] uppercase font-sans text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors border-b border-border"
+                  {(user.name || user.email || 'U').charAt(0).toUpperCase()}
+                </button>
+                {/* Dropdown on click or hover (pt-2 bridges gap so hover doesn't drop) */}
+                <div
+                  className={`absolute right-0 top-full pt-2 w-48 z-50 transition-all duration-200 ${
+                    profileOpen
+                      ? 'opacity-100 pointer-events-auto translate-y-0'
+                      : 'opacity-0 pointer-events-none translate-y-1 group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0'
+                  }`}
+                >
+                  <div className="bg-card border border-border shadow-xl">
+                    <div className="px-4 py-3 border-b border-border">
+                      <p className="text-xs font-medium text-foreground truncate">{user.name || 'User'}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">{user.email}</p>
+                    </div>
+                    {isAdmin && (
+                      <Link
+                        to="/account"
+                        onClick={() => setProfileOpen(false)}
+                        className="block w-full text-left px-4 py-2.5 text-xs tracking-[0.15em] uppercase font-sans text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors border-b border-border"
+                      >
+                        Account
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        logout();
+                      }}
+                      id="logout-btn"
+                      className="w-full text-left px-4 py-2.5 text-xs tracking-[0.15em] uppercase font-sans text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors"
                     >
-                      Account
-                    </Link>
-                  )}
-                  <button
-                    onClick={logout}
-                    id="logout-btn"
-                    className="w-full text-left px-4 py-2.5 text-xs tracking-[0.15em] uppercase font-sans text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors"
-                  >
-                    Sign Out
-                  </button>
+                      Sign Out
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -187,18 +224,27 @@ export default function Navbar() {
             </Link>
           ))}
           {isAdmin && (
-            <Link
-              to="/admin"
-              onClick={() => setMenuOpen(false)}
-              className="relative text-xs tracking-[0.2em] uppercase font-sans text-muted-foreground hover:text-primary transition-colors flex items-center gap-1.5"
-            >
-              <span>Dashboard</span>
-              {pendingCount > 0 && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-xs">
-                  {pendingCount}
-                </span>
-              )}
-            </Link>
+            <>
+              <Link
+                to="/admin"
+                onClick={() => setMenuOpen(false)}
+                className="relative text-xs tracking-[0.2em] uppercase font-sans text-muted-foreground hover:text-primary transition-colors flex items-center gap-1.5"
+              >
+                <span>Dashboard</span>
+                {pendingCount > 0 && (
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-xs">
+                    {pendingCount}
+                  </span>
+                )}
+              </Link>
+              <Link
+                to="/verify-payment"
+                onClick={() => setMenuOpen(false)}
+                className="text-xs tracking-[0.2em] uppercase font-sans text-muted-foreground hover:text-primary transition-colors"
+              >
+                Payments
+              </Link>
+            </>
           )}
           {user ? (
             <div className="flex items-center gap-3">

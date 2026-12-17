@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import API from '../lib/api';
+import { Link, useNavigate } from 'react-router-dom';
+import API, { BACKEND_URL } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -71,7 +71,7 @@ export default function CollectionsPage() {
 
 function CollectionCard({ collection, onClick }) {
   const coverUrl = collection.coverImage
-    ? `http://localhost:5000${collection.coverImage}`
+    ? `${BACKEND_URL}${collection.coverImage}`
     : null;
 
   return (
@@ -142,17 +142,40 @@ function CollectionCard({ collection, onClick }) {
 }
 
 function CollectionDetail({ collection, isAdmin, onBack }) {
+  const navigate = useNavigate();
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(false);
   const photos = collection.photos || [];
-  const requiresUnlock = collection.isPaid && !isAdmin;
+  const requiresUnlock = collection.isPaid && !isAdmin && !isUnlocked;
+
+  useEffect(() => {
+    if (!collection.isPaid || isAdmin) {
+      return;
+    }
+    const token = localStorage.getItem(`unlocked_collection_${collection.id}`);
+    if (!token) {
+      return;
+    }
+    let active = true;
+    API.get(`/payments/unlock-check?collectionId=${collection.id}&token=${encodeURIComponent(token)}`)
+      .then((res) => {
+        if (active) setIsUnlocked(Boolean(res.data?.unlocked));
+      })
+      .catch(() => {
+        if (active) setIsUnlocked(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [collection.id, collection.isPaid, isAdmin]);
 
   const handlePremiumDownloadClick = (e) => {
     e.preventDefault();
     if (requiresUnlock) {
       setShowPaymentDialog(true);
     } else {
-      window.open(`http://localhost:5000/api/collections/${collection.id}/download`, '_blank');
+      window.open(`${BACKEND_URL}/api/collections/${collection.id}/download`, '_blank');
     }
   };
 
@@ -247,7 +270,7 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
           <div className="relative">
             <img
               key={activePhotoIndex}
-              src={`http://localhost:5000${photos[activePhotoIndex].url}`}
+              src={`${BACKEND_URL}${photos[activePhotoIndex].url}`}
               alt={photos[activePhotoIndex].title || 'Photo'}
               className={`max-h-[90vh] max-w-[80vw] object-contain shadow-2xl animate-classic-slide-fade ${requiresUnlock ? 'select-none pointer-events-none' : ''}`}
               onClick={(e) => e.stopPropagation()}
@@ -285,7 +308,7 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
                 setShowPaymentDialog(true);
                 return;
               }
-              const url = `http://localhost:5000${photos[activePhotoIndex].url}`;
+              const url = `${BACKEND_URL}${photos[activePhotoIndex].url}`;
               fetch(url)
                 .then(res => res.blob())
                 .then(blob => {
@@ -330,7 +353,8 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
               <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
             </svg>
             <p className="text-sm text-foreground/80 text-center px-4">
-              Unlock access to the entire <strong>{collection.name}</strong> gallery instantly.
+              Unlock access to the entire <strong>{collection.name}</strong> gallery instantly
+              {collection.price ? ` (${Number(collection.price).toFixed(2)} ETB)` : ''}.
             </p>
           </div>
           <DialogFooter className="sm:justify-center">
@@ -338,11 +362,12 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
               type="button"
               className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-sans uppercase tracking-[0.2em] text-xs py-5"
               onClick={() => {
-                alert('Payment gateway integration would go here.');
                 setShowPaymentDialog(false);
+                const amountParam = collection.price ? `&amount=${encodeURIComponent(collection.price)}` : '';
+                navigate(`/verify-payment?collectionId=${collection.id}${amountParam}`);
               }}
             >
-              Pay Here
+              Verify Payment via Bank / Mobile Money
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -352,7 +377,7 @@ function CollectionDetail({ collection, isAdmin, onBack }) {
 }
 
 function PhotoItem({ photo, onClick, requiresUnlock, onPaymentClick }) {
-  const url = `http://localhost:5000${photo.url}`;
+  const url = `${BACKEND_URL}${photo.url}`;
 
   const handleDownload = (e) => {
     e.stopPropagation();

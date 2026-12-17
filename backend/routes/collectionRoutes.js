@@ -108,14 +108,23 @@ router.get('/:id', async (req, res) => {
 
 // POST /api/collections - Admin only: create a folder
 router.post('/', protect, adminOnly, upload.single('coverImage'), async (req, res) => {
-  const { name, description, isPaid } = req.body;
+  const { name, description, isPaid, price } = req.body;
   if (!name) return res.status(400).json({ message: 'Collection name is required' });
 
   const coverImage = req.file ? `/uploads/${req.file.filename}` : null;
+  const parsedPrice = price !== undefined && price !== null && String(price).trim() !== '' && Number(price) > 0
+    ? Number(price).toFixed(2)
+    : null;
 
   try {
     const collection = await prisma.collection.create({
-      data: { name, description, coverImage, isPaid: isPaid === 'true' || isPaid === true },
+      data: {
+        name,
+        description,
+        coverImage,
+        isPaid: isPaid === 'true' || isPaid === true,
+        price: parsedPrice,
+      },
     });
     return res.status(201).json(collection);
   } catch (error) {
@@ -126,17 +135,22 @@ router.post('/', protect, adminOnly, upload.single('coverImage'), async (req, re
 
 // PUT /api/collections/:id - Admin only: update a folder
 router.put('/:id', protect, adminOnly, upload.single('coverImage'), async (req, res) => {
-  const { name, description, isPaid } = req.body;
+  const { name, description, isPaid, price } = req.body;
   const coverImage = req.file ? `/uploads/${req.file.filename}` : undefined;
+  const hasPrice = price !== undefined;
+  const parsedPrice = price !== null && String(price).trim() !== '' && Number(price) > 0
+    ? Number(price).toFixed(2)
+    : null;
 
   try {
     const updated = await prisma.collection.update({
       where: { id: parseInt(req.params.id) },
       data: {
         ...(name && { name }),
-        ...(description && { description }),
+        ...(description !== undefined && { description }),
         ...(coverImage && { coverImage }),
         ...(isPaid !== undefined && { isPaid: isPaid === 'true' || isPaid === true }),
+        ...(hasPrice && { price: parsedPrice }),
       },
     });
     return res.json(updated);

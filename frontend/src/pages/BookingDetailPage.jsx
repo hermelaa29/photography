@@ -117,11 +117,21 @@ export default function BookingDetailPage() {
                             <p className="text-xs tracking-[0.4em] uppercase font-sans text-primary mb-2">Request Details</p>
                             <h1 className="font-serif text-4xl md:text-5xl font-light text-foreground">{booking.clientName}</h1>
                         </div>
-                        <div className={`px-4 py-1.5 font-sans text-xs tracking-widest uppercase border rounded-sm ${booking.status === 'APPROVED' ? 'bg-green-500/10 text-green-500 border-green-500/30' :
-                                booking.status === 'REJECTED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
-                                    'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <div className={`px-4 py-1.5 font-sans text-xs tracking-widest uppercase border rounded-sm ${booking.status === 'APPROVED' ? 'bg-green-500/10 text-green-500 border-green-500/30' :
+                                    booking.status === 'REJECTED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                                        'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                                }`}>
+                                {booking.status}
+                            </div>
+                            <div className={`px-3 py-1.5 font-sans text-xs tracking-widest uppercase border rounded-sm ${
+                                booking.paymentStatus === 'PAID' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' :
+                                booking.paymentStatus === 'PENDING_REVIEW' ? 'bg-amber-500/10 text-amber-500 border-amber-500/30' :
+                                booking.paymentStatus === 'FAILED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                                'bg-muted/40 text-muted-foreground border-border'
                             }`}>
-                            {booking.status}
+                                Payment: {booking.paymentStatus || 'UNPAID'}
+                            </div>
                         </div>
                     </div>
                     <div className="w-12 h-px bg-primary mt-6" />
@@ -182,6 +192,48 @@ export default function BookingDetailPage() {
                             <p className="text-sm font-sans text-red-400/90">{booking.rejectionReason}</p>
                         </div>
                     )}
+
+                    {/* Linked Payment Verifications */}
+                    <div className="pt-4 border-t border-border/60 flex flex-col gap-3">
+                        <div className="flex items-center justify-between gap-4 flex-wrap">
+                            <div>
+                                <span className="block text-[10px] uppercase tracking-widest text-muted-foreground font-sans">Payment Verification</span>
+                                <p className="text-xs font-sans text-muted-foreground mt-0.5">
+                                    Verify bank or mobile-money transfer receipts for this booking via Simba Verify.
+                                </p>
+                            </div>
+                            <Link
+                                to={`/verify-payment?bookingId=${booking.id}`}
+                                className="px-4 py-2 border border-primary text-primary hover:bg-primary hover:text-primary-foreground transition-colors font-sans text-xs tracking-wider uppercase rounded-sm"
+                            >
+                                Verify Payment
+                            </Link>
+                        </div>
+
+                        {booking.verifications && booking.verifications.length > 0 && (
+                            <div className="space-y-2 mt-2">
+                                {booking.verifications.map((v) => (
+                                    <div key={v.id} className="p-3 bg-background/50 border border-border/60 rounded-sm flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+                                        <div>
+                                            <span className="uppercase font-medium text-foreground">{v.bankId}</span>
+                                            <span className="text-muted-foreground mx-2">·</span>
+                                            <span className="text-foreground/90">{v.input}</span>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            <span>{Number(v.expectedAmount).toFixed(2)} {v.currency}</span>
+                                            <span className={`px-2 py-0.5 text-[10px] uppercase border rounded-sm ${
+                                                v.status === 'PAID' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' :
+                                                v.status === 'FAILED' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                                                'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                                            }`}>
+                                                {v.resultCode}
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
 
                     {/* Admin Control Actions */}
                     {booking.status === 'PENDING' && (

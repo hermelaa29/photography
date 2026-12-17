@@ -14,6 +14,7 @@ import ServicesPage from './pages/ServicesPage';
 import ContactPage from './pages/ContactPage';
 import ScrollToTop from './components/ScrollToTop';
 import BookingDetailPage from './pages/BookingDetailPage';
+import PaymentVerificationPage from './pages/PaymentVerificationPage';
 
 import { ThemeProvider } from './components/theme-provider';
 
@@ -32,6 +33,8 @@ function App() {
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/booking/:id" element={<BookingDetailPage />} />
+              <Route path="/admin/payments" element={<PaymentVerificationPage />} />
+              <Route path="/verify-payment" element={<PaymentVerificationPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/about" element={<AboutUs />} />
               <Route path="/booking" element={<BookingPage />} />

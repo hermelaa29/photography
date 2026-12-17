@@ -53,6 +53,9 @@ router.get('/:id', protect, async (req, res) => {
             where: { id: parseInt(req.params.id) },
             include: {
                 service: true,
+                verifications: {
+                    orderBy: { createdAt: 'desc' },
+                },
             },
         });
         if (!booking) {

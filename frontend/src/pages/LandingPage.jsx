@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { useRef, useEffect, useState } from 'react';
-import API from '../lib/api';
+import API, { BACKEND_URL } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -194,7 +194,7 @@ export default function LandingPage() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       const newPhotos = [...featuredPhotos];
-      newPhotos[editingPhotoIdx] = `http://localhost:5000${res.data.url}`;
+      newPhotos[editingPhotoIdx] = `${BACKEND_URL}${res.data.url}`;
       await API.put('/settings/featuredPhotos', { value: newPhotos });
       setFeaturedPhotos(newPhotos);
       setEditingPhotoIdx(null);

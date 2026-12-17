@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 import API from '../lib/api';
@@ -18,7 +19,7 @@ export default function BookingPage() {
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [notes, setNotes] = useState('');
-  const [statusMsg, setStatusMsg] = useState({ text: '', type: '' });
+  const [statusMsg, setStatusMsg] = useState({ text: '', type: '', bookingId: null });
   const [submitting, setSubmitting] = useState(false);
   const [isOccupied, setIsOccupied] = useState(null);
 
@@ -53,7 +54,7 @@ export default function BookingPage() {
     setStatusMsg({ text: '', type: '' });
 
     try {
-      await API.post('/bookings', {
+      const res = await API.post('/bookings', {
         clientName,
         clientEmail,
         clientPhone,
@@ -61,9 +62,11 @@ export default function BookingPage() {
         date: format(date, 'yyyy-MM-dd'),
         notes,
       });
+      const createdId = res.data?.booking?.id || null;
       setStatusMsg({
-        text: 'Booking requested successfully! Your session is currently pending and waiting for admin approval. We will contact you soon. After a while, please check your email spam folder too.',
+        text: `Booking ${createdId ? `#${createdId} ` : ''}requested successfully! Your session is currently pending. You can verify your payment receipt now to confirm faster, or wait for admin approval.`,
         type: 'success',
+        bookingId: createdId,
       });
 
       setClientName('');
@@ -105,12 +108,22 @@ export default function BookingPage() {
           {statusMsg.text ? (
             <div className={`p-6 border mb-8 text-center backdrop-blur-md rounded-sm ${statusMsg.type === 'success' ? 'border-primary/50 text-foreground bg-primary/10' : 'border-red-500/50 text-red-500 bg-red-500/10'}`}>
               <p className="font-sans text-sm tracking-wide leading-relaxed">{statusMsg.text}</p>
-              <button
-                onClick={() => setStatusMsg({ text: '', type: '' })}
-                className="mt-6 text-xs text-muted-foreground uppercase tracking-widest hover:text-foreground transition-colors"
-              >
-                Book another session
-              </button>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+                {statusMsg.type === 'success' && statusMsg.bookingId && (
+                  <Link
+                    to={`/verify-payment?bookingId=${statusMsg.bookingId}`}
+                    className="px-5 py-2.5 bg-primary text-primary-foreground font-sans text-xs tracking-[0.2em] uppercase hover:bg-primary/90 transition-colors rounded-sm"
+                  >
+                    Verify Payment Now →
+                  </Link>
+                )}
+                <button
+                  onClick={() => setStatusMsg({ text: '', type: '', bookingId: null })}
+                  className="text-xs text-muted-foreground uppercase tracking-widest hover:text-foreground transition-colors"
+                >
+                  Book another session
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-6">
